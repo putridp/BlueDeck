@@ -161,9 +161,22 @@ actual account login/renewal and real vehicle actuation remain untested here.
    until sign-in, expiry renewal and climate are confirmed.
 
 Remaining obstacles
+User physically confirmed climate start and stop on the 2022 Ioniq 5 after the
+legacy command-token correction. One first-attempt failure succeeded on retry;
+the exact server error for that event is unknown. Automatic renewal after actual
+token expiry remains unverified.
+Each accepted climate command then produced a transient follow-up status error.
+Source inspection shows a forced live refresh 900 ms after command acceptance;
+the screenshot does not establish its full HTTP/server error. Europe — Hyundai
+post-command refresh now uses cached server status rather than sending another
+live vehicle request immediately. The banner explicitly reports acceptance and
+warns that cached status can lag; an unavailable status read stays separate from
+command success. No command retry, extra polling loop or silent completion claim
+is added. Manual refresh behavior and other regions are retained.
+
 Live account feedback confirmed corrected-password sign-in, vehicle discovery
-and session persistence across full app restart. Access-token expiry renewal
-and physical climate operation have not yet been confirmed.
+and session persistence across full app restart. Physical climate operation was
+subsequently confirmed; access-token expiry renewal remains unverified.
 The user reports the official app starts climate while unlocked. BlueDeck had
 an unconditional UI lock-first prompt in five dashboard/control entry points;
 Europe — Hyundai EVs now skip it and send only the climate request. Existing

@@ -1102,7 +1102,13 @@ class VehicleViewModel @Inject constructor(
                                     message = "Waiting for vehicle update…",
                                     detail = "Refreshing status after command"
                                 )
-                                when (val refreshResult = refreshStatusInternal(selected, forceFromServer = forceRefreshAfterCommand, showLoading = false)) {
+                                // EU: a second live vehicle request immediately after a command
+                                // can fail while the command is running. Read the server snapshot;
+                                // it may lag and is not confirmation of physical completion.
+                                val europeanFollowUp = preferencesManager.region.first() == "EU"
+                                when (val refreshResult = refreshStatusInternal(selected,
+                                    forceFromServer = forceRefreshAfterCommand && !europeanFollowUp,
+                                    showLoading = false)) {
                                     is Result.Success -> {
                                         val mergedStatus = mergeRefreshedStatus?.invoke(refreshResult.data)
                                         if (mergedStatus != null && mergedStatus != refreshResult.data) {
@@ -1111,8 +1117,10 @@ class VehicleViewModel @Inject constructor(
                                         }
                                         _commandState.value = CommandState(
                                             status = CommandStatus.SUCCESS,
-                                            message = successMsg,
-                                            detail = if (mergedStatus != null && mergedStatus != refreshResult.data) {
+                                            message = if (europeanFollowUp) acceptedLabel else successMsg,
+                                            detail = if (europeanFollowUp) {
+                                                "Command accepted. Cached vehicle status may take time to update."
+                                            } else if (mergedStatus != null && mergedStatus != refreshResult.data) {
                                                 "Command accepted; vehicle status may take another refresh to confirm"
                                             } else {
                                                 "Status refreshed"
@@ -1121,8 +1129,10 @@ class VehicleViewModel @Inject constructor(
                                     }
                                     is Result.Error -> _commandState.value = CommandState(
                                         status = CommandStatus.SUCCESS,
-                                        message = successMsg,
-                                        detail = "Command was accepted, but status refresh failed: ${refreshResult.message}"
+                                        message = if (europeanFollowUp) acceptedLabel else successMsg,
+                                        detail = if (europeanFollowUp) {
+                                            "Command accepted. Status update unavailable; refresh again shortly."
+                                        } else "Command was accepted, but status refresh failed: ${refreshResult.message}"
                                     )
                                     else -> _commandState.value = CommandState(CommandStatus.SUCCESS, successMsg)
                                 }
