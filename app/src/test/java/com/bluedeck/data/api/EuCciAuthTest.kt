@@ -5,6 +5,7 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
 import java.security.KeyPairGenerator
@@ -13,6 +14,19 @@ import java.util.Base64
 import javax.crypto.Cipher
 
 class EuCciAuthTest {
+    @Test fun permitsHyundaiLoginPageButRejectsOtherOriginsAndPaths() {
+        val identity = "https://idpconnect-eu.hyundai.com/".toHttpUrl()
+        assertTrue(EuCciAuth.allowedAuthorizeRedirect(identity,
+            "https://prd.eu-ccapi.hyundai.com/web/v1/user/authorize".toHttpUrl()))
+        assertTrue(EuCciAuth.allowedAuthorizeRedirect(identity,
+            "https://prd.eu-ccapi.hyundai.com:8080/web/v1/user/authorize".toHttpUrl()))
+        for (url in listOf("http://prd.eu-ccapi.hyundai.com/web/v1/user/authorize",
+            "https://prd.eu-ccapi.hyundai.com.evil.example/web/v1/user/authorize",
+            "https://prd.eu-ccapi.hyundai.com/api/v1/other",
+            "https://prd.eu-ccapi.hyundai.com:8443/web/v1/user/authorize")) {
+            assertFalse(EuCciAuth.allowedAuthorizeRedirect(identity, url.toHttpUrl()))
+        }
+    }
     private val production = EuCciConfig.forRegion(Region.EU)!!
     private fun config(server: MockWebServer) = EuCciConfig(production.region,
         server.url("/").toString(), server.url("/").toString(), production.clientId,

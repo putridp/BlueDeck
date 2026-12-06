@@ -61,7 +61,9 @@ Implemented flow
    on prd.eu-ccapi.hyundai.com:8080; retain the server-issued device ID.
 2. Establish identity-host cookies with the OneApp OAuth authorize URL on
    idpconnect-eu.hyundai.com, a random state, and the official OneApp client ID.
-   Follow at most eight same-origin redirects. The country parameter is gb.
+   Follow at most eight redirects on the identity origin or Hyundai's explicitly
+   allowed HTTPS CCAPI /web/v1/user/ login-page destination. Password submission
+   remains on IDPConnect. The country parameter is gb.
 3. Retrieve the RSA JWK at /auth/api/v1/accounts/certs; encrypt the full password
    with RSA/PKCS1v1.5, hex encode and submit /auth/account/signin over HTTPS.
 4. Read the authorization code from the redirect without navigating there.
@@ -122,7 +124,8 @@ validated. Do not infer physical activation from an HTTP success alone.
 
 Testing on your Pixel and vehicle
 Local verification: assembleDebug and testDebugUnitTest passed on 6 December
-2026: 43 tests, zero failures/errors/skips. Seven new authentication tests cover
+2026: 44 tests after the login-page redirect correction, zero failures/errors/skips.
+Eight authentication tests cover
 the pinned Hyundai HMAC fixture, RSA round-trip, strict redirect/state validation,
 expiry, mocked cookie/password/code/CCI/CCS flow, full refresh bundle signing and
 durable rotation before a failed CCS exchange. Two climate payload tests cover
@@ -153,6 +156,14 @@ actual account login/renewal and real vehicle actuation remain untested here.
    until sign-in, expiry renewal and climate are confirmed.
 
 Remaining obstacles
+Pixel feedback identified an overly restrictive authorize redirect check. A
+credential-free public request reproduced HTTP 302 from IDPConnect to the Hyundai
+CCAPI /web/v1/user/authorize page, then HTTP 200. The corrected allowlist permits
+only the known Hyundai login-page host/path over HTTPS, and the regression test
+rejects lookalike hosts, HTTP downgrades, other paths and unexpected ports. The
+earlier generic consent message was misleading; an unknown redirect is now
+reported as an application-flow issue rather than proof of missing consent.
+
 No credentials or real vehicle were used here. Signing constants can rotate;
 clock skew, WAF/account restrictions, consent, MFA, old/new account migration,
 server token revocation, model-specific capabilities and rate limits can still

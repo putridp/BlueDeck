@@ -76,7 +76,7 @@ internal class EuCciAuth(
             .addQueryParameter("response_type", "code").addQueryParameter("client_id", config.clientId)
             .addQueryParameter("redirect_uri", config.redirectUri).addQueryParameter("lang", "en")
             .addQueryParameter("state", state).addQueryParameter("country", "gb").build()
-        // Follow only HTTPS redirects on the identity host. Never send credentials to a redirect host.
+        // Hyundai serves the authorize page on CCAPI, but accepts credentials only at IDPConnect.
         var url = authorize
         var loaded = false
         for (step in 0 until 8) {
@@ -84,8 +84,8 @@ internal class EuCciAuth(
                 if (response.code in 300..399) {
                     val next = response.header("Location")?.let { url.resolve(it) }
                         ?: throw EuAuthFailure("Europe authorize returned an invalid redirect.")
-                    if (next.host != identity.host || next.scheme != identity.scheme || next.port != identity.port) {
-                        throw EuAuthFailure("Europe login requires an interactive account step. Open the official myHyundai app and complete account consent or verification.")
+                    if (!allowedAuthorizeRedirect(identity, next)) {
+                        throw EuAuthFailure("Europe login stopped at an unrecognized redirect. The app's login flow may need updating; this does not establish an account-consent problem.")
                     }
                     url = next
                 } else {
@@ -179,6 +179,12 @@ internal class EuCciAuth(
     }
 
     companion object {
+        internal fun allowedAuthorizeRedirect(identity: okhttp3.HttpUrl, next: okhttp3.HttpUrl): Boolean {
+            if (next.scheme == identity.scheme && next.host == identity.host && next.port == identity.port) return true
+            return identity.scheme == "https" && identity.host == "idpconnect-eu.hyundai.com" &&
+                next.scheme == "https" && next.host == "prd.eu-ccapi.hyundai.com" &&
+                next.port in setOf(443, 8080) && next.encodedPath.startsWith("/web/v1/user/")
+        }
         private const val MOBILE_UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36_CCS_APP_AOS"
         private val TOKEN_FIELDS = listOf("accessToken", "refreshToken", "exchangeableAccessToken",
             "exchangeableRefreshToken", "nonCcsToken", "nonCcsRefreshToken", "idToken")
