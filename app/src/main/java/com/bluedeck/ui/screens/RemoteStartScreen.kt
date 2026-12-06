@@ -122,6 +122,7 @@ fun RemoteStartScreen(
 
                     ToggleControlRow("Defrost", Icons.Filled.AcUnit, localSettings.defrost) {
                         localSettings = localSettings.copy(defrost = it)
+                        vehicleViewModel.updateRemoteStartSettings(localSettings)
                     }
                 }
             }
@@ -132,6 +133,7 @@ fun RemoteStartScreen(
                         if (caps.showHeatedSteering) {
                             ToggleControlRow("Heated Steering Wheel", Icons.Filled.Straight, localSettings.heatedSteering) {
                                 localSettings = localSettings.copy(heatedSteering = it)
+                                vehicleViewModel.updateRemoteStartSettings(localSettings)
                             }
                         }
                         if (caps.driver.showHeat || caps.driver.showVent) {

@@ -3467,7 +3467,7 @@ class VehicleRepository @Inject constructor(
         if (isEuropeRegion()) {
             return runEuropeCommand(vin, registrationId, "Start") { authorization, vehicleId ->
                 val deviceId = registeredEuropeDeviceId()
-                val payload = if (currentRegion() == Region.EU && isEv) euLegacyClimate("start", tempF, defrost, durationMinutes)
+                val payload = if (currentRegion() == Region.EU && isEv) euLegacyClimate("start", tempF, defrost, durationMinutes, heatedSteering)
                     else europeEnginePayload("start", deviceId, tempF, defrost, durationMinutes)
                 if (isEv) getEuApiService().controlEvClimate(authorization, vehicleId, payload) else getEuApiService().controlEngine(authorization, vehicleId, payload)
             }

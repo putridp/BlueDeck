@@ -114,8 +114,9 @@ BlueDeck's previous EU climate body used airTemp/deviceId fields inconsistent
 with current region-1 legacy EV code. For Hyundai EVs, this patch now uses action,
 hvacType=0, options.defrost/heating1/igniOnDuration, tempCode and unit=C. Temperature
 is rounded to the nearest 0.5 C index from 14 C and retains BlueDeck's 29.5 C cap.
-Stop uses the same schema without duration. Existing seat/wheel behavior is not
-expanded in this patch. Other regions and combustion-vehicle payloads are unchanged.
+Stop uses the same schema without duration. Seat behavior is not expanded.
+The later climate-options correction sends wheelHeating explicitly for Hyundai
+legacy EV starts. Other regions and combustion-vehicle payloads are unchanged.
 The 2022 Ioniq 5 is expected to be the legacy pre-ccNC generation; this is an
 inference from model generation, not a live capability check on your vehicle.
 If discovery or status/control requires GSPA or CCS2, further mapping is needed.
@@ -128,7 +129,7 @@ an HTTP success alone.
 
 Testing on your Pixel and vehicle
 Local verification: assembleDebug and testDebugUnitTest passed on 6 December
-2026: 53 tests after the redirect/cookie, climate-control and temperature corrections,
+2026: 54 tests after the authentication, control, temperature and saved-option corrections,
 zero failures/errors/skips. Two additional tests cover the regional lock policy.
 Nine authentication tests cover
 the pinned Hyundai HMAC fixture, RSA round-trip, strict redirect/state validation,
@@ -161,6 +162,17 @@ actual account login/renewal and real vehicle actuation remain untested here.
    until sign-in, expiry renewal and climate are confirmed.
 
 Remaining obstacles
+Defrost and heated-steering selections previously existed only in dashboard
+composition memory, while only temperature and duration were persisted. Both
+options now persist as a pair in the encrypted DataStore and restore into the
+view-model/dashboard/remote-start controls. Manual changes and preset choices
+save immediately; stopping climate does not reset the preferred toggles. Climate
+widgets also read the saved pair. European start requests now send wheelHeating
+1/0 explicitly, alongside the already supported defrost field. No additional
+rear-window/mirror heating is enabled by that wheel option. Unit tests verify
+both enabled and disabled request fields; actual wheel heating and toggle
+retention across phone restarts still need user verification.
+
 User observed setting 23 C and then seeing 12 C after a door-lock refresh.
 EU legacy status represents 23 C as the hexadecimal index 12H. The shared
 normalizer extracted decimal digits, treating that as 12 C; dashboard synchronization

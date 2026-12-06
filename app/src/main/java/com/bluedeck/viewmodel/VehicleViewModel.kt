@@ -170,6 +170,13 @@ class VehicleViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            combine(preferencesManager.defaultClimateDefrost, preferencesManager.defaultClimateSteering) { defrost, steering ->
+                defrost to steering
+            }.collect { (defrost, steering) ->
+                _remoteStartSettings.value = _remoteStartSettings.value.copy(defrost = defrost, heatedSteering = steering)
+            }
+        }
     }
 
     // ─── Load vehicles ─────────────────────────────────────────────────────────
@@ -363,8 +370,8 @@ class VehicleViewModel @Inject constructor(
 
     fun lockThenStartClimate(
         tempF: String = _remoteStartSettings.value.tempF,
-        defrost: Boolean = false,
-        heatedSteering: Boolean = false,
+        defrost: Boolean = _remoteStartSettings.value.defrost,
+        heatedSteering: Boolean = _remoteStartSettings.value.heatedSteering,
         driverSeat: Int = 2,
         passengerSeat: Int = 2,
         rearLeftSeat: Int = 2,
@@ -545,8 +552,8 @@ class VehicleViewModel @Inject constructor(
     // ─── Climate ───────────────────────────────────────────────────────────────
     fun startClimate(
         tempF: String = _remoteStartSettings.value.tempF,
-        defrost: Boolean = false,
-        heatedSteering: Boolean = false,
+        defrost: Boolean = _remoteStartSettings.value.defrost,
+        heatedSteering: Boolean = _remoteStartSettings.value.heatedSteering,
         driverSeat: Int = 2,
         passengerSeat: Int = 2,
         rearLeftSeat: Int = 2,
@@ -554,6 +561,7 @@ class VehicleViewModel @Inject constructor(
         durationMinutes: Int = _remoteStartSettings.value.durationMinutes
     ) {
         rememberClimateDefaults(tempF, durationMinutes)
+        updateClimateOptions(defrost, heatedSteering)
         sendCommand(
             title = "Start climate",
             loadingMsg = "Sending climate start…",
@@ -951,6 +959,12 @@ class VehicleViewModel @Inject constructor(
     fun updateRemoteStartSettings(settings: RemoteStartSettings) {
         _remoteStartSettings.value = settings
         rememberClimateDefaults(settings.tempF, settings.durationMinutes)
+        updateClimateOptions(settings.defrost, settings.heatedSteering)
+    }
+
+    fun updateClimateOptions(defrost: Boolean, heatedSteering: Boolean) {
+        _remoteStartSettings.value = _remoteStartSettings.value.copy(defrost = defrost, heatedSteering = heatedSteering)
+        viewModelScope.launch { preferencesManager.setDefaultClimateOptions(defrost, heatedSteering) }
     }
 
     private fun rememberClimateDefaults(tempF: String, durationMinutes: Int) {

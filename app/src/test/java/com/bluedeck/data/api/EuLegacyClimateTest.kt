@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EuLegacyClimateTest {
+    @Test fun sendsDefrostAndSteeringChoicesIncludingExplicitOff() {
+        for (enabled in listOf(true, false)) {
+            val options = euLegacyClimate("start", defrost = enabled, heatedSteering = enabled).getAsJsonObject("options")
+            assertEquals(enabled, options["defrost"].asBoolean)
+            assertEquals(if (enabled) 1 else 0, options["wheelHeating"].asInt)
+            assertEquals(0, options["heating1"].asInt) // No extra rear-window/mirror heating implied.
+        }
+    }
     @Test fun encodesCelsiusHalfDegreeIndexAndNestedOptions() {
         val payload = euLegacyClimate("start", "71.6", true, 10)
         assertEquals("10H", payload["tempCode"].asString) // 22 C, index 16 from 14 C.

@@ -56,6 +56,8 @@ class PreferencesManager @Inject constructor(
         val WALK_AWAY_BLUETOOTH_ADDRESS = stringPreferencesKey("walk_away_bluetooth_address")
         val WALK_AWAY_BLUETOOTH_NAME = stringPreferencesKey("walk_away_bluetooth_name")
         val LAST_STATUS_REFRESH = longPreferencesKey("last_status_refresh")
+        val DEFAULT_CLIMATE_DEFROST = booleanPreferencesKey("default_climate_defrost")
+        val DEFAULT_CLIMATE_STEERING = booleanPreferencesKey("default_climate_steering")
         val DEFAULT_CLIMATE_TEMP = stringPreferencesKey("default_climate_temp")
         val DEFAULT_CLIMATE_DURATION_MINUTES = intPreferencesKey("default_climate_duration_minutes")
         val VALET_MODE_ENABLED = booleanPreferencesKey("valet_mode_enabled")
@@ -282,6 +284,13 @@ class PreferencesManager @Inject constructor(
     val obdDriveLastSyncAt: Flow<Long> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it[OBD_DRIVE_LAST_SYNC_AT] ?: 0L }
+
+    val defaultClimateDefrost: Flow<Boolean> = dataStore.data.map { it[DEFAULT_CLIMATE_DEFROST] ?: false }
+    val defaultClimateSteering: Flow<Boolean> = dataStore.data.map { it[DEFAULT_CLIMATE_STEERING] ?: false }
+
+    suspend fun setDefaultClimateOptions(defrost: Boolean, steering: Boolean) {
+        dataStore.edit { it[DEFAULT_CLIMATE_DEFROST] = defrost; it[DEFAULT_CLIMATE_STEERING] = steering }
+    }
 
     val defaultClimateTemp: Flow<String> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }

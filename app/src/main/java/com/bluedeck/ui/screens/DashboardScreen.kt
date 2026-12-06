@@ -339,6 +339,9 @@ fun DashboardScreen(
                             temperatureUnit = temperatureUnit,
                             defaultTempF = remoteStartSettings.tempF,
                             defaultDurationMinutes = remoteStartSettings.durationMinutes,
+                            defaultDefrost = remoteStartSettings.defrost,
+                            defaultHeatedSteering = remoteStartSettings.heatedSteering,
+                            onOptionsChanged = vehicleViewModel::updateClimateOptions,
                             onStartClimate = { tempF, defrost, heatedSteering, driverSeat, passengerSeat, rearLeftSeat, rearRightSeat, durationMinutes ->
                                 if (requiresClimateLockPrompt(region, selectedVehicle?.isEV == true, vehicleStatus?.doorsLocked)) {
                                     pendingConfirmation = DashboardConfirmationRequest(
@@ -1715,6 +1718,9 @@ fun DashboardClimateControls(
     temperatureUnit: String,
     defaultTempF: String,
     defaultDurationMinutes: Int,
+    defaultDefrost: Boolean,
+    defaultHeatedSteering: Boolean,
+    onOptionsChanged: (Boolean, Boolean) -> Unit,
     onStartClimate: (Int, Boolean, Boolean, Int, Int, Int, Int, Int) -> Unit,
     onStopClimate: () -> Unit,
     onManageSeatPresets: () -> Unit
@@ -1723,8 +1729,8 @@ fun DashboardClimateControls(
     val climateOn = status?.airCtrlOn == true
     val statusDisplayTemp = status?.airTemp?.let { apiTemperatureToPreferredValue(it.value, it.unit, temperatureUnit) }
     val rememberedDisplayTemp = climateDisplayValueFromF(defaultTempF, temperatureUnit).toFloat()
-    var defrost by remember { mutableStateOf(false) }
-    var heatedSteering by remember { mutableStateOf(false) }
+    var defrost by remember(defaultDefrost) { mutableStateOf(defaultDefrost) }
+    var heatedSteering by remember(defaultHeatedSteering) { mutableStateOf(defaultHeatedSteering) }
     var displayTemp by remember(temperatureUnit, defaultTempF) {
         mutableFloatStateOf(
             if (climateOn && statusDisplayTemp != null) statusDisplayTemp.toFloat() else rememberedDisplayTemp
@@ -1768,12 +1774,14 @@ fun DashboardClimateControls(
                 passengerSeat = 2
                 rearLeftSeat = 2
                 rearRightSeat = 2
+                onOptionsChanged(defrost, heatedSteering)
             }
             return
         }
         displayTemp = climateDisplayValueFromF(preset.tempF, temperatureUnit).toFloat()
         defrost = preset.defrost
         heatedSteering = preset.heatedSteering && featureCaps?.showHeatedSteering != false
+        onOptionsChanged(defrost, heatedSteering)
         durationMinutes = coerceClimateDurationMinutes(preset.durationMinutes)
         val clamped = vehicle?.clampClimateSeatSettings(
             ClimateSeatSettings(
@@ -1931,7 +1939,7 @@ fun DashboardClimateControls(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Switch(checked = defrost, onCheckedChange = { defrost = it }, enabled = !climateOn)
+                Switch(checked = defrost, onCheckedChange = { defrost = it; onOptionsChanged(defrost, heatedSteering) }, enabled = !climateOn)
             }
 
             if (featureCaps?.showHeatedSteering != false) {
@@ -1957,7 +1965,7 @@ fun DashboardClimateControls(
                     }
                     Switch(
                         checked = heatedSteering,
-                        onCheckedChange = { heatedSteering = it },
+                        onCheckedChange = { heatedSteering = it; onOptionsChanged(defrost, heatedSteering) },
                         enabled = !climateOn
                     )
                 }
