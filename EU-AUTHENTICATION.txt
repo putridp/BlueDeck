@@ -128,7 +128,7 @@ an HTTP success alone.
 
 Testing on your Pixel and vehicle
 Local verification: assembleDebug and testDebugUnitTest passed on 6 December
-2026: 49 tests after the redirect/cookie and climate-control corrections,
+2026: 53 tests after the redirect/cookie, climate-control and temperature corrections,
 zero failures/errors/skips. Two additional tests cover the regional lock policy.
 Nine authentication tests cover
 the pinned Hyundai HMAC fixture, RSA round-trip, strict redirect/state validation,
@@ -161,6 +161,18 @@ actual account login/renewal and real vehicle actuation remain untested here.
    until sign-in, expiry renewal and climate are confirmed.
 
 Remaining obstacles
+User observed setting 23 C and then seeing 12 C after a door-lock refresh.
+EU legacy status represents 23 C as the hexadecimal index 12H. The shared
+normalizer extracted decimal digits, treating that as 12 C; dashboard synchronization
+then moved the climate selector to the incorrectly decoded value. The door-lock
+request itself contains only action/deviceId and no temperature settings.
+The EU-only status path now decodes H-suffixed indices (14 + index*0.5 C) before
+the generic normalizer. Numeric values retain their units; unknown/out-of-range
+codes are omitted rather than displayed as plausible temperatures. Four regression
+tests cover 12H -> 23 C, zero/hex letters/half-degree indices, numeric-unit
+preservation and invalid codes. This is a source-confirmed parser defect matching
+the observed display behavior; no raw response from the user's car was collected.
+
 User physically confirmed climate start and stop on the 2022 Ioniq 5 after the
 legacy command-token correction. One first-attempt failure succeeded on retry;
 the exact server error for that event is unknown. Automatic renewal after actual

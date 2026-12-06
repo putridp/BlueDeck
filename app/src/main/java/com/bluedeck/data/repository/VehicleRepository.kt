@@ -8,6 +8,7 @@ import com.bluedeck.data.api.EuApiClient
 import com.bluedeck.data.api.parseCanadaJsonBody
 import com.bluedeck.data.api.readCanadaHttpBody
 import com.bluedeck.data.api.euLegacyClimate
+import com.bluedeck.data.api.normalizeEuStatusTemperature
 import com.bluedeck.data.api.EuCciAuth
 import com.bluedeck.data.api.EuCciConfig
 import com.bluedeck.data.api.EuCciSession
@@ -1734,7 +1735,7 @@ class VehicleRepository @Inject constructor(
                     resMsg.isJsonObject -> resMsg.asJsonObject
                     else -> json
                 } ?: return Result.Error("Could not parse European vehicle status")
-                val data = gson.fromJson(normalizeEuropeDistanceUnits(status), VehicleStatusData::class.java)
+                val data = gson.fromJson(normalizeEuropeDistanceUnits(normalizeEuStatusTemperature(status)), VehicleStatusData::class.java)
                 return Result.Success(data)
             }
 
