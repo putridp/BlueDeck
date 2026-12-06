@@ -1817,7 +1817,10 @@ class VehicleRepository @Inject constructor(
     ): Result<Unit> {
         return try {
             val vehicleId = resolveEuropeVehicleId(vin, registrationId)
-            val authorization = getEuropeControlAuthorization(vehicleId)
+            // Hyundai's legacy CCAPI controls use the CCS bearer token, not the
+            // PIN-derived token used by newer CCS2/GSPA control endpoints.
+            val authorization = if (currentRegion() == Region.EU) bearerToken()
+                else getEuropeControlAuthorization(vehicleId)
             validateRawCommandResponse(call(authorization, vehicleId), actionName)
         } catch (e: Exception) {
             Result.Error(e.message ?: "$actionName failed")

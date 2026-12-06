@@ -61,6 +61,7 @@ import com.bluedeck.data.models.resolveCapabilities
 import com.bluedeck.ui.components.CommandStatusBanner
 import com.bluedeck.ui.theme.*
 import com.bluedeck.viewmodel.CommandStatus
+import com.bluedeck.data.models.requiresClimateLockPrompt
 import com.bluedeck.viewmodel.VehicleViewModel
 
 import kotlinx.coroutines.delay
@@ -276,7 +277,7 @@ fun DashboardScreen(
                             },
                             onRemoteStart = {
                                 val isEV = selectedVehicle?.isEV == true
-                                if (vehicleStatus?.doorsLocked == false) {
+                                if (requiresClimateLockPrompt(region, selectedVehicle?.isEV == true, vehicleStatus?.doorsLocked)) {
                                     pendingConfirmation = DashboardConfirmationRequest(
                                         title = "Lock vehicle first?",
                                         message = "Climate/remote start requires the doors to be locked. Lock ${selectedVehicle?.displayName ?: "this vehicle"} first, then start automatically.",
@@ -339,7 +340,7 @@ fun DashboardScreen(
                             defaultTempF = remoteStartSettings.tempF,
                             defaultDurationMinutes = remoteStartSettings.durationMinutes,
                             onStartClimate = { tempF, defrost, heatedSteering, driverSeat, passengerSeat, rearLeftSeat, rearRightSeat, durationMinutes ->
-                                if (vehicleStatus?.doorsLocked == false) {
+                                if (requiresClimateLockPrompt(region, selectedVehicle?.isEV == true, vehicleStatus?.doorsLocked)) {
                                     pendingConfirmation = DashboardConfirmationRequest(
                                         title = "Lock vehicle first?",
                                         message = "Climate start requires the doors to be locked. Lock ${selectedVehicle?.displayName ?: "this vehicle"} first, then start climate automatically.",

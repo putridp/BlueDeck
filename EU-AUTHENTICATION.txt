@@ -119,12 +119,17 @@ expanded in this patch. Other regions and combustion-vehicle payloads are unchan
 The 2022 Ioniq 5 is expected to be the legacy pre-ccNC generation; this is an
 inference from model generation, not a live capability check on your vehicle.
 If discovery or status/control requires GSPA or CCS2, further mapping is needed.
-Existing PIN verification and command-result handling are retained and not live
-validated. Do not infer physical activation from an HTTP success alone.
+Hyundai legacy controls now use the CCS bearer token, matching ApiImplType1's
+legacy lock and climate branches. The previous BlueDeck code substituted a
+PIN-derived token whenever a PIN was present; that is not the legacy protocol.
+Other European brands retain their existing PIN path. Newer CCS2/GSPA control
+tokens require a separate implementation. Do not infer physical activation from
+an HTTP success alone.
 
 Testing on your Pixel and vehicle
 Local verification: assembleDebug and testDebugUnitTest passed on 6 December
-2026: 47 tests after the redirect/cookie corrections, zero failures/errors/skips.
+2026: 49 tests after the redirect/cookie and climate-control corrections,
+zero failures/errors/skips. Two additional tests cover the regional lock policy.
 Nine authentication tests cover
 the pinned Hyundai HMAC fixture, RSA round-trip, strict redirect/state validation,
 expiry, mocked cookie/password/code/CCI/CCS flow, full refresh bundle signing and
@@ -156,6 +161,20 @@ actual account login/renewal and real vehicle actuation remain untested here.
    until sign-in, expiry renewal and climate are confirmed.
 
 Remaining obstacles
+Live account feedback confirmed corrected-password sign-in, vehicle discovery
+and session persistence across full app restart. Access-token expiry renewal
+and physical climate operation have not yet been confirmed.
+The user reports the official app starts climate while unlocked. BlueDeck had
+an unconditional UI lock-first prompt in five dashboard/control entry points;
+Europe — Hyundai EVs now skip it and send only the climate request. Existing
+policy is retained for other regions and combustion vehicles. No automatic
+lock/unlock is added. A separate lock request returned HTTP 403; correcting the
+legacy command-token selection is supported by source comparison, but whether
+it resolves that live failure remains unverified.
+The official app successfully started climate while unlocked, BlueDeck read that
+running state, and BlueDeck's stop command also returned 403 before the legacy
+token correction. That confirms status reads but not control authorization.
+
 Second Pixel report reached sign-in but returned no accepted authorization code.
 A credential-free public authorize probe showed a cookie scoped to .hyundai.com,
 path /, across the CCAPI and IDPConnect login hosts. The previous shared cookie

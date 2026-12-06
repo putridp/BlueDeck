@@ -22,6 +22,7 @@ import com.bluedeck.ui.components.SeatHeatSelector
 import com.bluedeck.data.models.resolveCapabilities
 import com.bluedeck.ui.theme.*
 import com.bluedeck.viewmodel.RemoteStartSettings
+import com.bluedeck.data.models.requiresClimateLockPrompt
 import com.bluedeck.viewmodel.VehicleViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,6 +36,7 @@ fun RemoteStartScreen(
     val commandState by vehicleViewModel.commandState.collectAsStateWithLifecycle()
     val vehicle by vehicleViewModel.selectedVehicle.collectAsStateWithLifecycle()
     val status by vehicleViewModel.vehicleStatus.collectAsStateWithLifecycle()
+    val region by vehicleViewModel.region.collectAsStateWithLifecycle()
     val isEV = vehicle?.isEV == true
     val caps = vehicle?.resolveCapabilities()
     val temperatureUnit by vehicleViewModel.temperatureUnit.collectAsStateWithLifecycle()
@@ -200,7 +202,7 @@ fun RemoteStartScreen(
             Button(
                 onClick = {
                     vehicleViewModel.updateRemoteStartSettings(localSettings)
-                    if (status?.doorsLocked == false) {
+                    if (requiresClimateLockPrompt(region, isEV, status?.doorsLocked)) {
                         pendingLockPrompt = true
                     } else {
                         vehicleViewModel.startEngine()
