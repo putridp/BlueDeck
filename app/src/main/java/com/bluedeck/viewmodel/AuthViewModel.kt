@@ -153,7 +153,7 @@ class AuthViewModel @Inject constructor(
                 _loginUiState.value = LoginUiState(success = true)
             }
             is Result.Error -> {
-                android.util.Log.d("BlueDeck", "Login error: ${result.message}")
+                android.util.Log.d("BlueDeck", "Login failed")
                 if (result.code == OTP_REQUIRED_CODE) {
                     pendingLoginCredentials = PendingLoginCredentials(
                         username = username,

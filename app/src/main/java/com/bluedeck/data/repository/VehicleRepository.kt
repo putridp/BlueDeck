@@ -3119,7 +3119,7 @@ class VehicleRepository @Inject constructor(
                             } else {
                                 android.util.Log.d(
                                     "VehicleRepository",
-                                    "seat configs missing after login for ${vehicle.vin}"
+                                    "Seat configuration missing after login"
                                 )
                             }
                         }

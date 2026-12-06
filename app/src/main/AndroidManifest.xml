@@ -60,7 +60,7 @@
         <!-- Widget Providers -->
         <receiver
             android:name=".widget.VehicleWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_full_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -72,7 +72,7 @@
 
         <receiver
             android:name=".widget.BatteryWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_battery_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -84,7 +84,7 @@
 
         <receiver
             android:name=".widget.BatteryWideWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_battery_wide_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -96,7 +96,7 @@
 
         <receiver
             android:name=".widget.LockWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_lock_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -108,7 +108,7 @@
 
         <receiver
             android:name=".widget.UnlockWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_unlock_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -120,7 +120,7 @@
 
         <receiver
             android:name=".widget.ClimateWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_climate_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -132,7 +132,7 @@
 
         <receiver
             android:name=".widget.RefreshWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_refresh_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -144,7 +144,7 @@
 
         <receiver
             android:name=".widget.ControlsWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_controls_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

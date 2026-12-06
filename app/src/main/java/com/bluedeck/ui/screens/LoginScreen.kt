@@ -119,7 +119,7 @@ fun LoginScreen(
             subtitle = "Use fingerprint or face unlock to unlock your saved Hyundai login",
             onAuthenticated = { authViewModel.loginWithSavedCredentials() },
             onError = { message ->
-                android.util.Log.d("BlueDeck", "Biometric login error: $message")
+                android.util.Log.d("BlueDeck", "Biometric login failed")
             }
         )
     }

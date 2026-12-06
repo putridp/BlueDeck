@@ -5,7 +5,6 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.security.SecureRandom
@@ -47,7 +46,7 @@ internal fun inMemoryCookieJar(): CookieJar = object : CookieJar {
     }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> =
-        store[url.host].orEmpty().filter { it.expiresAt > System.currentTimeMillis() }
+        store[url.host].orEmpty().filter { it.expiresAt > System.currentTimeMillis() && it.matches(url) }
 }
 
 internal fun buildRetrofit(
@@ -60,18 +59,12 @@ internal fun buildRetrofit(
     .build()
 
 internal fun baseOkHttpBuilder(
-    logging: Boolean = true,
     cookieJar: CookieJar? = null
 ): OkHttpClient.Builder {
     val builder = OkHttpClient.Builder()
         .connectTimeout(BluelinkConstants.TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(BluelinkConstants.TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(BluelinkConstants.TIMEOUT_SECONDS, TimeUnit.SECONDS)
-    if (logging) {
-        builder.addInterceptor(
-            HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY }
-        )
-    }
     cookieJar?.let { builder.cookieJar(it) }
     return builder
 }

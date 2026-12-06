@@ -59,7 +59,13 @@ class BlueDeckMediaBrowserService : MediaBrowserServiceCompat() {
         sessionToken = mediaSession.sessionToken
     }
 
-    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? {
+        // Validate both the calling UID and package, including in debug builds.
+        val caller = androidx.media.MediaSessionManager.RemoteUserInfo(
+            clientPackageName, -1, clientUid
+        )
+        if (!androidx.media.MediaSessionManager.getSessionManager(this)
+                .isTrustedForMediaControl(caller)) return null
         return BrowserRoot(ROOT_ID, null)
     }
 
