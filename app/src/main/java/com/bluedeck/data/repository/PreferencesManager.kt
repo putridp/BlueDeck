@@ -7,7 +7,6 @@ import com.bluedeck.data.obd.ObdTransportType
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
-import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -21,7 +20,8 @@ import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "bluedeck_prefs")
+val Context.dataStore: DataStore<Preferences>
+    get() = SecurePreferencesStore.get(applicationContext)
 
 @Singleton
 class PreferencesManager @Inject constructor(

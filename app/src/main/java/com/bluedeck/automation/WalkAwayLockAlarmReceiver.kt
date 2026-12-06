@@ -77,7 +77,7 @@ class WalkAwayLockAlarmReceiver : BroadcastReceiver() {
                         "Walk-away lock sent",
                         "Lock command accepted for ${vehicle.nickname.ifBlank { deviceName }}."
                     )
-                    Log.i(TAG, "Walk-away lock succeeded for ${vehicle.vin}")
+                    Log.i(TAG, "Walk-away lock succeeded")
                     command
                 }
                 is Result.Error -> {
@@ -97,7 +97,7 @@ class WalkAwayLockAlarmReceiver : BroadcastReceiver() {
                         "Walk-away lock failed",
                         command.message
                     )
-                    Log.w(TAG, "Walk-away lock failed: ${command.message}")
+                    Log.w(TAG, "Walk-away lock failed")
                     command
                 }
             }
@@ -116,7 +116,7 @@ class WalkAwayLockAlarmReceiver : BroadcastReceiver() {
             preferencesManager.setWidgetMessage(result.message.take(42))
             VehicleWidgetProvider.refreshAll(context)
             WalkAwayNotifications.notifyEvent(context, "Walk-away lock failed", result.message)
-            Log.w(TAG, result.message)
+            Log.w(TAG, "Walk-away lock precondition failed")
         }
     }
 
