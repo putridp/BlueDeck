@@ -124,8 +124,8 @@ validated. Do not infer physical activation from an HTTP success alone.
 
 Testing on your Pixel and vehicle
 Local verification: assembleDebug and testDebugUnitTest passed on 6 December
-2026: 44 tests after the login-page redirect correction, zero failures/errors/skips.
-Eight authentication tests cover
+2026: 47 tests after the redirect/cookie corrections, zero failures/errors/skips.
+Nine authentication tests cover
 the pinned Hyundai HMAC fixture, RSA round-trip, strict redirect/state validation,
 expiry, mocked cookie/password/code/CCI/CCS flow, full refresh bundle signing and
 durable rotation before a failed CCS exchange. Two climate payload tests cover
@@ -156,6 +156,20 @@ actual account login/renewal and real vehicle actuation remain untested here.
    until sign-in, expiry renewal and climate are confirmed.
 
 Remaining obstacles
+Second Pixel report reached sign-in but returned no accepted authorization code.
+A credential-free public authorize probe showed a cookie scoped to .hyundai.com,
+path /, across the CCAPI and IDPConnect login hosts. The previous shared cookie
+jar stored cookies under the exact response host, so the IDPConnect request did
+not receive the domain cookie set by the CCAPI page. The corrected jar uses full
+OkHttp domain/path/secure matching across its cookie store; replacement/deletion
+uses name+domain+path. This fixes an identified cookie-handling defect; a real
+account has not yet established that it was the only cause of the sign-in failure.
+The sign-in response now distinguishes missing redirect, state mismatch, missing
+code, consent route, return to login page and unexpected destination as EU-S1
+through EU-S6. Only fixed descriptions are displayed, never redirect URLs or
+query values. The PIN is not transmitted during account password authentication;
+the UI accepts an empty PIN. A PIN is a separate vehicle-command authorization.
+
 Pixel feedback identified an overly restrictive authorize redirect check. A
 credential-free public request reproduced HTTP 302 from IDPConnect to the Hyundai
 CCAPI /web/v1/user/authorize page, then HTTP 200. The corrected allowlist permits

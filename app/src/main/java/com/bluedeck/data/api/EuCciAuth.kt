@@ -197,12 +197,25 @@ internal class EuCciAuth(
         internal fun authorizationCode(location: String?, redirect: String, state: String): String {
             val url = runCatching { location?.toHttpUrl() }.getOrNull()
             val expected = redirect.toHttpUrl()
-            if (url != null && url.scheme == expected.scheme && url.host == expected.host &&
-                url.port == expected.port && url.encodedPath == expected.encodedPath &&
-                url.queryParameter("state") == state) {
+            if (url == null) throw EuAuthFailure("Europe sign-in returned no readable redirect (EU-S1).")
+            val callback = url.scheme == expected.scheme && url.host == expected.host &&
+                url.port == expected.port && url.encodedPath == expected.encodedPath
+            if (callback) {
+                if (url.queryParameter("state") != state) {
+                    throw EuAuthFailure("Europe sign-in reached the callback but its security state was missing or different (EU-S2). The app rejected it; this is not a PIN error.")
+                }
                 url.queryParameter("code")?.takeIf { it.isNotBlank() }?.let { return it }
+                throw EuAuthFailure("Europe sign-in reached the callback without an authorization code (EU-S3).")
             }
-            throw EuAuthFailure("Europe sign-in did not return a valid authorization code. Check credentials and complete account consent or verification in the official myHyundai app.")
+            val knownLoginHost = url.scheme == "https" && url.host in setOf(
+                "idpconnect-eu.hyundai.com", "prd.eu-ccapi.hyundai.com") && url.port in setOf(443, 8080)
+            if (knownLoginHost && url.encodedPath == "/web/v1/user/authorization") {
+                throw EuAuthFailure("Hyundai redirected sign-in to account authorization (EU-S4). Check for outstanding consent in the official myHyundai app.")
+            }
+            if (knownLoginHost && url.encodedPath.contains("authorize")) {
+                throw EuAuthFailure("Hyundai returned sign-in to its login page (EU-S5). This can mean credentials were rejected or an account/browser step is required. The vehicle PIN was not checked.")
+            }
+            throw EuAuthFailure("Europe sign-in redirected outside the expected callback (EU-S6). No authorization code was accepted. The login flow needs further investigation.")
         }
         internal fun encryptPassword(n: String, e: String, password: String): String {
             val decoder = Base64.getUrlDecoder()

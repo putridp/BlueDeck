@@ -64,6 +64,24 @@ class EuCciAuthTest {
         }
     }
 
+    @Test fun signInDiagnosticsDoNotExposeRedirectSecrets() {
+        val redirect = production.redirectUri
+        val cases = mapOf(
+            "$redirect?state=wrong&code=synthetic-secret" to "EU-S2",
+            "$redirect?state=expected" to "EU-S3",
+            "https://prd.eu-ccapi.hyundai.com:8080/web/v1/user/authorization?token=synthetic-secret" to "EU-S4",
+            "https://idpconnect-eu.hyundai.com/auth/api/v2/user/oauth2/authorize?reqUsername=synthetic-secret" to "EU-S5",
+            "https://other.example/?code=synthetic-secret" to "EU-S6")
+        cases.forEach { (url, expected) ->
+            try { EuCciAuth.authorizationCode(url, redirect, "expected"); fail("Unexpected success") }
+            catch (e: EuAuthFailure) {
+                assertTrue(e.message!!.contains(expected))
+                assertFalse(e.message!!.contains("synthetic-secret"))
+                assertFalse(e.message!!.contains("https://"))
+            }
+        }
+    }
+
     @Test fun interpretsRelativeAndEpochExpiryWithSafetyMargin() {
         val now = 1792000084084L
         assertEquals(now + 3480000, EuCciAuth.expiry(3600, now))
