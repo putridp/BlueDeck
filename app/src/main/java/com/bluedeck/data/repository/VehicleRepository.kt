@@ -7,6 +7,11 @@ import com.bluedeck.data.api.canadaUnreadableBodyMessage
 import com.bluedeck.data.api.EuApiClient
 import com.bluedeck.data.api.parseCanadaJsonBody
 import com.bluedeck.data.api.readCanadaHttpBody
+import com.bluedeck.data.api.euLegacyClimate
+import com.bluedeck.data.api.EuCciAuth
+import com.bluedeck.data.api.EuCciConfig
+import com.bluedeck.data.api.EuCciSession
+import com.bluedeck.data.api.EuAuthFailure
 import com.bluedeck.data.api.EuIdentityApiClient
 import com.bluedeck.data.api.KiaUsApiClient
 import com.bluedeck.data.api.Region
@@ -195,6 +200,12 @@ class VehicleRepository @Inject constructor(
     private suspend fun bearerToken(): String = "Bearer ${getToken()}"
 
     private suspend fun ensureValidAccessToken(): String = tokenRefreshMutex.withLock {
+        preferencesManager.euCciSession.first()?.let {
+            val session = EuCciSession.fromJson(it)
+            if (session.region != currentRegion().name || session.username != getUsername()) {
+                throw EuAuthFailure("Europe account or region changed. Sign in again.")
+            }
+        }
         val accessToken = preferencesManager.accessToken.first().orEmpty()
         val refreshToken = preferencesManager.refreshToken.first().orEmpty()
         if (accessToken.isBlank() && refreshToken.isBlank()) {
@@ -354,6 +365,20 @@ class VehicleRepository @Inject constructor(
 
     private suspend fun refreshEuropeAccessToken(refreshToken: String): String {
         val region = currentRegion()
+        val stored = preferencesManager.euCciSession.first()
+        if (stored != null) {
+            val session = EuCciSession.fromJson(stored)
+            if (session.username != getUsername() || session.region != region.name) {
+                throw EuAuthFailure("Europe account or region changed. Sign in again.")
+            }
+            val config = EuCciConfig.forRegion(region)
+                ?: throw EuAuthFailure("This Europe session requires Hyundai region.")
+            val refreshed = EuCciAuth(config).refresh(session) {
+                preferencesManager.saveEuCciRotation(it.toJson())
+            }
+            saveEuropeCciSession(refreshed, getServicePin(required = false))
+            return refreshed.ccsToken
+        }
         val response = if (region == Region.EU_GENESIS || region.euIdentityBaseUrl.isBlank()) {
             getEuApiService().refreshAccessToken(
                 authorization = region.euBasicAuthorization,
@@ -1505,7 +1530,31 @@ class VehicleRepository @Inject constructor(
         .removePrefix("bearer ")
         .trim()
 
+    private suspend fun saveEuropeCciSession(session: EuCciSession, servicePin: String) {
+        val expiresIn = ((session.expiresAt - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(60)
+        preferencesManager.saveSession(session.ccsToken, session.tokens.get("refreshToken").asString,
+            session.username, expiresIn, servicePin, euCciSession = session.toJson())
+    }
+
     private suspend fun loginEurope(username: String, refreshToken: String, servicePin: String): Result<Unit> {
+        val config = EuCciConfig.forRegion(currentRegion())
+        // Keep the old 48-character refresh-token route for existing users.
+        if (config != null && !Regex("^[A-Z0-9]{48}$").matches(refreshToken.trim())) {
+            return try {
+                if (username.isBlank() || refreshToken.isEmpty()) return Result.Error("Enter your Hyundai email and password.")
+                val deviceId = ensureEuropeDeviceRegistered(currentRegion())
+                val session = EuCciAuth(config).login(username.trim(), refreshToken, deviceId)
+                saveEuropeCciSession(session, servicePin)
+                Result.Success(Unit)
+            } catch (e: EuAuthFailure) {
+                Result.Error(e.message ?: "Europe authentication failed.")
+            } catch (_: java.io.IOException) {
+                Result.Error("Europe authentication could not connect. Check your connection and retry.")
+            } catch (_: Exception) {
+                Result.Error("Europe authentication failed while processing the server response. No credentials were logged.")
+            }
+        }
+
         val token = refreshToken.trim()
         if (!Regex("^[A-Z0-9]{48}$").matches(token)) {
             return Result.Error(
@@ -3414,7 +3463,8 @@ class VehicleRepository @Inject constructor(
         if (isEuropeRegion()) {
             return runEuropeCommand(vin, registrationId, "Start") { authorization, vehicleId ->
                 val deviceId = registeredEuropeDeviceId()
-                val payload = europeEnginePayload("start", deviceId, tempF, defrost, durationMinutes)
+                val payload = if (currentRegion() == Region.EU && isEv) euLegacyClimate("start", tempF, defrost, durationMinutes)
+                    else europeEnginePayload("start", deviceId, tempF, defrost, durationMinutes)
                 if (isEv) getEuApiService().controlEvClimate(authorization, vehicleId, payload) else getEuApiService().controlEngine(authorization, vehicleId, payload)
             }
         }
@@ -3585,7 +3635,7 @@ class VehicleRepository @Inject constructor(
         if (isEuropeRegion()) {
             return runEuropeCommand(vin, registrationId, "Stop Climate") { authorization, vehicleId ->
                 val deviceId = registeredEuropeDeviceId()
-                getEuApiService().controlEvClimate(authorization, vehicleId, JsonObject().apply {
+                getEuApiService().controlEvClimate(authorization, vehicleId, if (currentRegion() == Region.EU) euLegacyClimate("stop") else JsonObject().apply {
                     addProperty("action", "stop")
                     addProperty("deviceId", deviceId)
                 })
