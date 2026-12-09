@@ -33,20 +33,19 @@ internal fun buildCcspStamp(appId: String, cfbBase64: String): String {
 }
 
 internal fun inMemoryCookieJar(): CookieJar = object : CookieJar {
-    private val store = mutableMapOf<String, MutableList<Cookie>>()
+    private val store = mutableListOf<Cookie>()
 
+    @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        if (cookies.isEmpty()) return
-        store.getOrPut(url.host) { mutableListOf() }.apply {
-            cookies.forEach { cookie ->
-                removeAll { it.name == cookie.name }
-                add(cookie)
-            }
+        cookies.forEach { cookie ->
+            store.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
+            if (cookie.expiresAt > System.currentTimeMillis()) store.add(cookie)
         }
     }
 
+    @Synchronized
     override fun loadForRequest(url: HttpUrl): List<Cookie> =
-        store[url.host].orEmpty().filter { it.expiresAt > System.currentTimeMillis() && it.matches(url) }
+        store.filter { it.expiresAt > System.currentTimeMillis() && it.matches(url) }
 }
 
 internal fun buildRetrofit(

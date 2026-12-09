@@ -1,0 +1,243 @@
+European Hyundai authentication — implementation and test notes
+Reviewed 6 December 2026
+
+Scope
+The new ordinary-password flow applies to Europe — Hyundai (Region.EU).
+Other regions retain their previous authentication implementation. Existing
+48-character uppercase alphanumeric legacy tokens are still accepted through
+the old route; that route is not established as reliable for new accounts.
+The app UI, features and runtime architecture are retained. No Python/Go runtime,
+Home Assistant dependency, proxy, cloud service or external token helper is used.
+
+Findings and evidence
+BlueDeck's audited base is 3e46f6433a9d591a03760e27506a2fe33273b2f1.
+It accepts only a 48-character legacy token for European login, refreshes at
+idpconnect-eu.hyundai.com/auth/api/v2/user/oauth2/token using legacy client
+credentials, and does not retain the full OneApp/CCI renewal bundle. It therefore
+cannot perform the newer password login merely by removing its input check.
+Our preceding security changes encrypt preferences and remove HTTP logging.
+
+Python source reviewed at 1714571b33ea705b85c37b4aef734db90c651554 (v5.4.4):
+KiaUvoApiEU.py, cci_auth.py, cci_fingerprint.py, ApiImplType1.py,
+HyundaiCciApiEU.py and authentication/climate tests. EU region 1 retains legacy
+CCAPI vehicle endpoints; the newer CCI/GSPA region is a separate implementation.
+EVCC source reviewed at 7efb82d3eb2177c2b4957ef7a5d9bd67fb372066:
+vehicle/bluelink/cci.go, identity.go, types.go and cci_test.go.
+
+August change: legacy authorize client IDs became blocked. Both projects added
+OneApp client IDs and an RSA-encrypted password sign-in, followed by CCI-to-CCS
+exchange. October 13/14 change: unsigned auth calls began failing with 9013/9035.
+The merged Python PR #1352 and EVCC PR #34898 implement X-Fingerprint HMAC signing
+for the token exchange, full-bundle refresh and CCS exchange. These are merged
+changes, not merely proposals. The PRs describe live Hyundai sign-in, vehicle
+read and refresh successes, and independent Kia signing confirmation. These
+reports support viability but are not our own verification of a UK account.
+
+October 22: issue #1397 reports sign-in returning to the login page when using
+the old Chrome 18/Galaxy Nexus User-Agent; an independent second setup confirmed
+the modern User-Agent fix. EVCC incorporates the current Android Chrome identity
+in its November 7 commit 1dbf07aa485f5835e27798a890188ee92c6d56af.
+Some accounts report a 20-character password mismatch (issue #1536); our code
+does not truncate passwords or try password variants automatically.
+
+Issue #1354 includes October failures and later successful normal-password
+login reports. EVCC discussion #34841 reports an EU Ioniq 5 failure on October 14;
+its reported workaround was Data Act access. That does not establish that Data
+Act supplies remote climate control, and is not used by this implementation.
+No claim is made that all current accounts or cars work with OneApp identity 1.4.0.
+
+Sources
+https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api/pull/1352
+https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api/issues/1354
+https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api/issues/1397
+https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api/issues/1536
+https://github.com/evcc-io/evcc/pull/34898
+https://github.com/evcc-io/evcc/discussions/34841
+https://github.com/evcc-io/evcc/blob/7efb82d3eb2177c2b4957ef7a5d9bd67fb372066/vehicle/bluelink/cci.go
+https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api/blob/1714571b33ea705b85c37b4aef734db90c651554/hyundai_kia_connect_api/KiaUvoApiEU.py
+
+Implemented flow
+1. Register a legacy CCSP device through the existing HTTPS notification endpoint
+   on prd.eu-ccapi.hyundai.com:8080; retain the server-issued device ID.
+2. Establish identity-host cookies with the OneApp OAuth authorize URL on
+   idpconnect-eu.hyundai.com, a random state, and the official OneApp client ID.
+   Follow at most eight redirects on the identity origin or Hyundai's explicitly
+   allowed HTTPS CCAPI /web/v1/user/ login-page destination. Password submission
+   remains on IDPConnect. The country parameter is gb.
+3. Retrieve the RSA JWK at /auth/api/v1/accounts/certs; encrypt the full password
+   with RSA/PKCS1v1.5, hex encode and submit /auth/account/signin over HTTPS.
+4. Read the authorization code from the redirect without navigating there.
+   Require exact HTTPS redirect origin/path and matching random state.
+5. POST cci-api-eu.hyundai.com/auth/v1/token?code=... with the signed Android
+   OneApp identity. This returns a multi-field CCI token bundle.
+6. POST /auth/v1/token-exchange?serviceType=CCS with CCI token headers and signing.
+   Store the CCS bearer token and complete CCI bundle atomically in encrypted
+   preferences, together with expiry and account/region/device identity.
+7. Before token expiry, POST /auth/v2/token-refresh with the seven token fields;
+   HMAC-sign exactly the serialized body sent. Merge nonempty rotated fields and
+   the optional t response cookie. Persist rotation before the subsequent CCS
+   exchange, so a temporary CCS failure cannot discard a new refresh token.
+8. Renew the CCS token, update expiry with a safety margin and use it for the
+   existing CCAPI vehicle calls. A shared refresh mutex covers UI/widget instances.
+   Restart reads encrypted state; an expired access token refreshes on demand.
+   Switching region/account rejects a mismatched CCI bundle before token reuse.
+   Logout clears the bundle. A server-expired/revoked refresh session needs sign-in.
+
+Security and limits
+Passwords are encrypted for sign-in in addition to TLS. They are not needed by
+refresh. Existing opt-in saved-login settings can still store the password under
+Android Keystore encryption; leave these options off if undesired. Tokens and PINs
+use the existing Keystore-encrypted preference file. Our auth errors contain a
+fixed message, HTTP status and numeric code only: never raw bodies, redirect
+URLs, passwords or tokens. No HTTP interceptor logs requests. Auth requests do
+not retry automatically or fall back to unsigned requests/password variants.
+The source contains public app identity/signing constants from the MIT upstream;
+these are not user credentials. THIRD-PARTY-EU-AUTH.txt carries attribution/license.
+
+A browser could perform the authorize/sign-in stage, but Hyundai's registered
+callback belongs to oneapp.hyundai.com. BlueDeck cannot legitimately claim that
+HTTPS App Link without Hyundai's cooperation. A robust external-browser callback
+therefore requires a supported redirect registration or another verified return
+mechanism. An embedded browser/token-copy workaround is not added. If the native
+flow meets consent, MFA, CAPTCHA or another interactive step, it stops with a
+sanitized message. Complete account setup in the official app and retry; this
+is not a promise that all interactive challenges will then be resolved.
+
+Vehicle control
+Latest Python region-1 code still uses
+POST /api/v1/spa/vehicles/{vehicleId}/control/temperature for legacy EVs and
+GET .../vehicles plus status endpoints, with the CCS token on CCAPI. Newer ccNC
+cars use /api/v2/spa/vehicles/{vehicleId}/ccs2/control/temperature; GSPA has a
+separate signed control layer. Those are not interchangeable implementations.
+
+BlueDeck's previous EU climate body used airTemp/deviceId fields inconsistent
+with current region-1 legacy EV code. For Hyundai EVs, this patch now uses action,
+hvacType=0, options.defrost/heating1/igniOnDuration, tempCode and unit=C. Temperature
+is rounded to the nearest 0.5 C index from 14 C and retains BlueDeck's 29.5 C cap.
+Stop uses the same schema without duration. Seat behavior is not expanded.
+The later climate-options correction sends wheelHeating explicitly for Hyundai
+legacy EV starts. Other regions and combustion-vehicle payloads are unchanged.
+The 2022 Ioniq 5 is expected to be the legacy pre-ccNC generation; this is an
+inference from model generation, not a live capability check on your vehicle.
+If discovery or status/control requires GSPA or CCS2, further mapping is needed.
+Hyundai legacy controls now use the CCS bearer token, matching ApiImplType1's
+legacy lock and climate branches. The previous BlueDeck code substituted a
+PIN-derived token whenever a PIN was present; that is not the legacy protocol.
+Other European brands retain their existing PIN path. Newer CCS2/GSPA control
+tokens require a separate implementation. Do not infer physical activation from
+an HTTP success alone.
+
+Testing on your Pixel and vehicle
+Local verification: assembleDebug and testDebugUnitTest passed on 6 December
+2026: 54 tests after the authentication, control, temperature and saved-option corrections,
+zero failures/errors/skips. Two additional tests cover the regional lock policy.
+Nine authentication tests cover
+the pinned Hyundai HMAC fixture, RSA round-trip, strict redirect/state validation,
+expiry, mocked cookie/password/code/CCI/CCS flow, full refresh bundle signing and
+durable rotation before a failed CCS exchange. Two climate payload tests cover
+temperature encoding and stop fields. Existing 34 security/application tests pass.
+APK v2 signature verifies; merged manifest protections and absence of the HTTP
+logging interceptor in packaged DEX were checked. Android Keystore execution,
+actual account login/renewal and real vehicle actuation remain untested here.
+
+1. Install the EU-auth debug APK over the earlier locally built debug APK. It has
+   the same debug application ID and signing key. If Android reports a signature
+   conflict, stop and report it; do not uninstall and lose stored data blindly.
+2. Exit demo mode/log out if needed. Select Europe — Hyundai, enter the full
+   account email and ordinary current password, and your vehicle service PIN.
+   Do not paste a token or send credentials/screenshots of them into this chat.
+   Existing 48-character uppercase/digit tokens still select the legacy route;
+   a real password with exactly that form is ambiguous and needs a later explicit
+   login-method choice rather than guessing.
+3. Sign in once. Confirm the displayed vehicle identity privately and read the
+   cached status. If login fails, share only the fixed error and numeric code.
+   Avoid repeated attempts that could trigger vendor throttling/account protection.
+4. Close/reopen and confirm session retention. Later, after access-token expiry
+   (often about an hour), read status again to exercise automatic renewal. Restart
+   once more. These are the live checks we cannot replace with mocked tests.
+5. With the vehicle parked in a suitable location, doors closed and subscription
+   active, request one climate start at a modest temperature/duration. Check the
+   actual car and official app for physical activation; then test stop once.
+   Avoid lock/unlock testing initially. Do not enable automatic background actions
+   until sign-in, expiry renewal and climate are confirmed.
+
+Remaining obstacles
+Defrost and heated-steering selections previously existed only in dashboard
+composition memory, while only temperature and duration were persisted. Both
+options now persist as a pair in the encrypted DataStore and restore into the
+view-model/dashboard/remote-start controls. Manual changes and preset choices
+save immediately; stopping climate does not reset the preferred toggles. Climate
+widgets also read the saved pair. European start requests now send wheelHeating
+1/0 explicitly, alongside the already supported defrost field. No additional
+rear-window/mirror heating is enabled by that wheel option. Unit tests verify
+both enabled and disabled request fields; actual wheel heating and toggle
+retention across phone restarts still need user verification.
+
+User observed setting 23 C and then seeing 12 C after a door-lock refresh.
+EU legacy status represents 23 C as the hexadecimal index 12H. The shared
+normalizer extracted decimal digits, treating that as 12 C; dashboard synchronization
+then moved the climate selector to the incorrectly decoded value. The door-lock
+request itself contains only action/deviceId and no temperature settings.
+The EU-only status path now decodes H-suffixed indices (14 + index*0.5 C) before
+the generic normalizer. Numeric values retain their units; unknown/out-of-range
+codes are omitted rather than displayed as plausible temperatures. Four regression
+tests cover 12H -> 23 C, zero/hex letters/half-degree indices, numeric-unit
+preservation and invalid codes. This is a source-confirmed parser defect matching
+the observed display behavior; no raw response from the user's car was collected.
+
+User physically confirmed climate start and stop on the 2022 Ioniq 5 after the
+legacy command-token correction. One first-attempt failure succeeded on retry;
+the exact server error for that event is unknown. Automatic renewal after actual
+token expiry remains unverified.
+Each accepted climate command then produced a transient follow-up status error.
+Source inspection shows a forced live refresh 900 ms after command acceptance;
+the screenshot does not establish its full HTTP/server error. Europe — Hyundai
+post-command refresh now uses cached server status rather than sending another
+live vehicle request immediately. The banner explicitly reports acceptance and
+warns that cached status can lag; an unavailable status read stays separate from
+command success. No command retry, extra polling loop or silent completion claim
+is added. Manual refresh behavior and other regions are retained.
+
+Live account feedback confirmed corrected-password sign-in, vehicle discovery
+and session persistence across full app restart. Physical climate operation was
+subsequently confirmed; access-token expiry renewal remains unverified.
+The user reports the official app starts climate while unlocked. BlueDeck had
+an unconditional UI lock-first prompt in five dashboard/control entry points;
+Europe — Hyundai EVs now skip it and send only the climate request. Existing
+policy is retained for other regions and combustion vehicles. No automatic
+lock/unlock is added. A separate lock request returned HTTP 403; correcting the
+legacy command-token selection is supported by source comparison, but whether
+it resolves that live failure remains unverified.
+The official app successfully started climate while unlocked, BlueDeck read that
+running state, and BlueDeck's stop command also returned 403 before the legacy
+token correction. That confirms status reads but not control authorization.
+
+Second Pixel report reached sign-in but returned no accepted authorization code.
+A credential-free public authorize probe showed a cookie scoped to .hyundai.com,
+path /, across the CCAPI and IDPConnect login hosts. The previous shared cookie
+jar stored cookies under the exact response host, so the IDPConnect request did
+not receive the domain cookie set by the CCAPI page. The corrected jar uses full
+OkHttp domain/path/secure matching across its cookie store; replacement/deletion
+uses name+domain+path. This fixes an identified cookie-handling defect; a real
+account has not yet established that it was the only cause of the sign-in failure.
+The sign-in response now distinguishes missing redirect, state mismatch, missing
+code, consent route, return to login page and unexpected destination as EU-S1
+through EU-S6. Only fixed descriptions are displayed, never redirect URLs or
+query values. The PIN is not transmitted during account password authentication;
+the UI accepts an empty PIN. A PIN is a separate vehicle-command authorization.
+
+Pixel feedback identified an overly restrictive authorize redirect check. A
+credential-free public request reproduced HTTP 302 from IDPConnect to the Hyundai
+CCAPI /web/v1/user/authorize page, then HTTP 200. The corrected allowlist permits
+only the known Hyundai login-page host/path over HTTPS, and the regression test
+rejects lookalike hosts, HTTP downgrades, other paths and unexpected ports. The
+earlier generic consent message was misleading; an unknown redirect is now
+reported as an application-flow issue rather than proof of missing consent.
+
+No credentials or real vehicle were used here. Signing constants can rotate;
+clock skew, WAF/account restrictions, consent, MFA, old/new account migration,
+server token revocation, model-specific capabilities and rate limits can still
+block a real account. There is no uninterrupted-authentication guarantee.
+The previous biometric UI, debug-build exposure and 30-day local session policy
+remain. Unit tests cover the new protocol with synthetic data and local servers;
+they cannot establish Hyundai's current acceptance for this particular account.

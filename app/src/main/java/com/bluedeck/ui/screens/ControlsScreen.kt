@@ -18,6 +18,7 @@ import com.bluedeck.data.models.resolveCapabilities
 import com.bluedeck.ui.components.ControlSection
 import com.bluedeck.ui.components.ToggleControlRow
 import com.bluedeck.ui.theme.*
+import com.bluedeck.data.models.requiresClimateLockPrompt
 import com.bluedeck.viewmodel.VehicleViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,6 +29,7 @@ fun ControlsScreen(
 ) {
     val status by vehicleViewModel.vehicleStatus.collectAsStateWithLifecycle()
     val vehicle by vehicleViewModel.selectedVehicle.collectAsStateWithLifecycle()
+    val region by vehicleViewModel.region.collectAsStateWithLifecycle()
     val isEV = vehicle?.isEV == true
     val caps = vehicle?.resolveCapabilities()
     val temperatureUnit by vehicleViewModel.temperatureUnit.collectAsStateWithLifecycle()
@@ -106,7 +108,7 @@ fun ControlsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            if (status?.doorsLocked == false) {
+                            if (requiresClimateLockPrompt(region, isEV, status?.doorsLocked)) {
                                 pendingConfirmation = ControlsConfirmationRequest(
                                     title = "Lock vehicle first?",
                                     message = "Climate/remote start requires the doors to be locked. Lock ${vehicle?.displayName ?: "this vehicle"} first, then start automatically.",
@@ -214,7 +216,7 @@ fun ControlsScreen(
                                 val selectedTempF = climateFahrenheitFromDisplay(selectedDisplayTemp, temperatureUnit)
                                 val selectedDefrost = defrost
                                 val selectedHeatedSteering = heatedSteering
-                                if (status?.doorsLocked == false) {
+                                if (requiresClimateLockPrompt(region, isEV, status?.doorsLocked)) {
                                     pendingConfirmation = ControlsConfirmationRequest(
                                         title = "Lock vehicle first?",
                                         message = "Climate start requires the doors to be locked. Lock ${vehicle?.displayName ?: "this vehicle"} first, then start climate automatically.",

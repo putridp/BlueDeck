@@ -521,6 +521,8 @@ open class VehicleWidgetProvider : AppWidgetProvider() {
                             vin = vehicle.vin,
                             tempF = temp,
                             durationMinutes = duration,
+                            defrost = preferencesManager.defaultClimateDefrost.first(),
+                            heatedSteering = preferencesManager.defaultClimateSteering.first(),
                             isEv = vehicle.isEV,
                             registrationId = vehicle.regId,
                             generation = vehicle.generation,

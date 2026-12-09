@@ -30,6 +30,7 @@ class PreferencesManager @Inject constructor(
     private val dataStore = context.dataStore
 
     companion object {
+        val EU_CCI_SESSION = stringPreferencesKey("eu_cci_session")
         val ACCESS_TOKEN = stringPreferencesKey("access_token")
         val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
         val USERNAME = stringPreferencesKey("username")
@@ -55,6 +56,8 @@ class PreferencesManager @Inject constructor(
         val WALK_AWAY_BLUETOOTH_ADDRESS = stringPreferencesKey("walk_away_bluetooth_address")
         val WALK_AWAY_BLUETOOTH_NAME = stringPreferencesKey("walk_away_bluetooth_name")
         val LAST_STATUS_REFRESH = longPreferencesKey("last_status_refresh")
+        val DEFAULT_CLIMATE_DEFROST = booleanPreferencesKey("default_climate_defrost")
+        val DEFAULT_CLIMATE_STEERING = booleanPreferencesKey("default_climate_steering")
         val DEFAULT_CLIMATE_TEMP = stringPreferencesKey("default_climate_temp")
         val DEFAULT_CLIMATE_DURATION_MINUTES = intPreferencesKey("default_climate_duration_minutes")
         val VALET_MODE_ENABLED = booleanPreferencesKey("valet_mode_enabled")
@@ -102,6 +105,12 @@ class PreferencesManager @Inject constructor(
         val OBD_DRIVE_SYNC_ENABLED = booleanPreferencesKey("obd_drive_sync_enabled")
         val OBD_DRIVE_LAST_SYNC_AT = longPreferencesKey("obd_drive_last_sync_at")
         const val THIRTY_DAYS_MS = 30L * 24L * 60L * 60L * 1000L
+    }
+
+    internal val euCciSession: Flow<String?> = dataStore.data.map { it[EU_CCI_SESSION] }
+
+    internal suspend fun saveEuCciRotation(value: String) {
+        dataStore.edit { it[EU_CCI_SESSION] = value }
     }
 
     val accessToken: Flow<String?> = dataStore.data
@@ -276,6 +285,13 @@ class PreferencesManager @Inject constructor(
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it[OBD_DRIVE_LAST_SYNC_AT] ?: 0L }
 
+    val defaultClimateDefrost: Flow<Boolean> = dataStore.data.map { it[DEFAULT_CLIMATE_DEFROST] ?: false }
+    val defaultClimateSteering: Flow<Boolean> = dataStore.data.map { it[DEFAULT_CLIMATE_STEERING] ?: false }
+
+    suspend fun setDefaultClimateOptions(defrost: Boolean, steering: Boolean) {
+        dataStore.edit { it[DEFAULT_CLIMATE_DEFROST] = defrost; it[DEFAULT_CLIMATE_STEERING] = steering }
+    }
+
     val defaultClimateTemp: Flow<String> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it[DEFAULT_CLIMATE_TEMP] ?: "72" }
@@ -426,11 +442,13 @@ class PreferencesManager @Inject constructor(
         dataStore.edit { prefs -> prefs[KIA_US_DEVICE_ID] = deviceId }
     }
 
-    suspend fun saveSession(accessToken: String, refreshToken: String, username: String, expiresIn: Int, servicePin: String? = null) {
+    suspend fun saveSession(accessToken: String, refreshToken: String, username: String, expiresIn: Int, servicePin: String? = null, euCciSession: String? = null) {
         dataStore.edit { prefs ->
             val now = System.currentTimeMillis()
             val tokenExpiresAt = now + (expiresIn.coerceAtLeast(60) * 1000L)
             val stayLoggedIn = prefs[STAY_LOGGED_IN_30_DAYS] ?: false
+            if (euCciSession == null) prefs.remove(EU_CCI_SESSION)
+            else prefs[EU_CCI_SESSION] = euCciSession
             prefs[ACCESS_TOKEN] = accessToken
             prefs[REFRESH_TOKEN] = refreshToken
             prefs[USERNAME] = username
@@ -453,6 +471,7 @@ class PreferencesManager @Inject constructor(
             prefs[OTP_PENDING] = true
             prefs[OTP_PENDING_USERNAME] = username
             prefs[PASSWORD_REQUIRED] = true
+            prefs.remove(EU_CCI_SESSION)
             prefs.remove(ACCESS_TOKEN)
             prefs.remove(REFRESH_TOKEN)
             prefs.remove(TOKEN_EXPIRES_AT)
@@ -469,6 +488,7 @@ class PreferencesManager @Inject constructor(
 
     suspend fun clearSession(requirePassword: Boolean = true) {
         dataStore.edit { prefs ->
+            prefs.remove(EU_CCI_SESSION)
             prefs.remove(ACCESS_TOKEN)
             prefs.remove(REFRESH_TOKEN)
             prefs.remove(USERNAME)
